@@ -393,12 +393,24 @@ $("btnMic").onclick = ()=>{
   if(recording){ rec.stop(); return; }
   speechSynthesis.cancel();
   inp.value = "";
-  try{
-    rec.start();
-    recording = true;
-    $("btnMic").classList.add("rec");
-    setStatus("🎤 듣고 있어요... 말이 끝나면 자동 전송됩니다");
-  }catch(err){ showErr("마이크 시작 실패", String(err)); }
+  try{ rec.abort(); }catch(_){}   // 이전 세션 잔여 상태 강제 초기화
+  setTimeout(()=>{
+    try{
+      rec.start();
+      recording = true;
+      $("btnMic").classList.add("rec");
+      setStatus("🎤 듣고 있어요... 말이 끝나면 자동 전송됩니다");
+    }catch(err){
+      if(err.name === "InvalidStateError"){
+        // 이미 시작된 상태 → 상태만 동기화
+        recording = true;
+        $("btnMic").classList.add("rec");
+        setStatus("🎤 듣고 있어요... 말이 끝나면 자동 전송됩니다");
+      } else {
+        showErr("마이크 시작 실패", String(err));
+      }
+    }
+  }, 150);
 };
 
 function setStatus(t){
