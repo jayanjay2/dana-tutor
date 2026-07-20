@@ -331,21 +331,26 @@ function pickVoice(){
       || en.find(v=>v.lang==="en-US")
       || en[0] || null;
 }
-let resumeTimer = null;
+let speakQueue = [], speakingNow = false;
 function speak(text){
   if(!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
-  clearInterval(resumeTimer);
-  const u = new SpeechSynthesisUtterance(text);
+  // 문장 단위로 분할 (마침표/물음표/느낌표 기준) — Android 장문 끊김 방지
+  speakQueue = text.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) || [text];
+  speakQueue = speakQueue.map(s=>s.trim()).filter(Boolean);
+  speakingNow = false;
+  speakNext();
+}
+function speakNext(){
+  if(speakingNow || speakQueue.length===0) return;
+  const chunk = speakQueue.shift();
+  const u = new SpeechSynthesisUtterance(chunk);
   u.lang = "en-US";
   u.rate = S.rate;
   const v = pickVoice(); if(v) u.voice = v;
-  // Android Chrome 장문 끊김 방지
-  resumeTimer = setInterval(()=>{
-    if(!speechSynthesis.speaking) clearInterval(resumeTimer);
-    else { speechSynthesis.pause(); speechSynthesis.resume(); }
-  }, 12000);
-  u.onend = ()=> clearInterval(resumeTimer);
+  speakingNow = true;
+  u.onend = ()=>{ speakingNow = false; speakNext(); };
+  u.onerror = ()=>{ speakingNow = false; speakNext(); };
   speechSynthesis.speak(u);
 }
 // 모바일 오디오 언락 (첫 터치)
